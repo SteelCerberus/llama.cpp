@@ -393,6 +393,8 @@ export interface ChatFormActionsContext {
 	readonly hasAudioModality: boolean;
 	readonly hasVideoModality: boolean;
 	readonly hasVisionModality: boolean;
+	/** Opens the file picker that puts a file in the file panel. */
+	onFilePanelClick?: () => void;
 	onFileUpload?: () => void;
 	/** Adds files picked outside the form's own file input, such as the camera or photo library. */
 	onFilesSelect?: (files: File[]) => void;

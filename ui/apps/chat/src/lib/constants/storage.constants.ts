@@ -46,6 +46,8 @@ export const SIDEBAR_COLLAPSED_SECTIONS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.
 export const CONVERSATION_TABS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.conversationTabs`;
 export const SIDEBAR_EXPANDED_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarExpanded`;
 export const SIDEBAR_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.sidebarWidth`;
+/** Width the user dragged the file panel's divider to, in pixels. */
+export const FILE_PANEL_WIDTH_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.filePanelWidth`;
 export const USER_OVERRIDES_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.userOverrides`;
 export const DISMISSED_RECOMMENDED_MCP_SERVERS_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedRecommendedMcpServers`;
 export const DISMISSED_MCP_STDIO_HOW_TO_LOCALSTORAGE_KEY = `${STORAGE_APP_NAME}.dismissedMcpStdioHowTo`;

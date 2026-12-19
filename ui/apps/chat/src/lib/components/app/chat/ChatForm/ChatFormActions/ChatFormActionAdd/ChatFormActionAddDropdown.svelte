@@ -3,7 +3,7 @@
 	import * as DropdownMenu from '@ggml-org/llama-ui/ui/dropdown-menu';
 	import * as Tooltip from '@ggml-org/llama-ui/ui/tooltip';
 	import { cn } from '@ggml-org/llama-ui/utils';
-	import { Folder, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
+	import { FilePenLine, Folder, MessageSquare, Paperclip, Plus } from '@lucide/svelte';
 	import { ChatFormActionAddToolsRow } from '#lib/components/app/chat/index.ts';
 	import {
 		ATTACHMENT_MENU_TEXT,
@@ -156,6 +156,21 @@
 					<Folder class={ICON_CLASS_DEFAULT} />
 
 					<span class="truncate">{chatFormActions.workingDirectoryLabel}</span>
+				</DropdownMenu.Item>
+			{/if}
+
+			{#if chatFormActions.onFilePanelClick}
+				<DropdownMenu.Item
+					class="flex cursor-pointer items-center gap-2"
+					onclick={() => {
+						// the picker takes the focus, not the menu's trigger
+						suppressCloseAutoFocus = true;
+						chatFormActions.onFilePanelClick?.();
+					}}
+				>
+					<FilePenLine class={ICON_CLASS_DEFAULT} />
+
+					<span>{ATTACHMENT_MENU_TEXT.OPEN_FILE}</span>
 				</DropdownMenu.Item>
 			{/if}
 

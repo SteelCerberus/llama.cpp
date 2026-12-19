@@ -10,7 +10,14 @@
 	import { SHEET_CONTENT_CLASS } from '@ggml-org/llama-ui/constants';
 	import * as Drawer from '@ggml-org/llama-ui/ui/drawer';
 	import { Switch } from '@ggml-org/llama-ui/ui/switch';
-	import { Camera, Folder, MessageSquare, Paperclip, PencilRuler } from '@lucide/svelte';
+	import {
+		Camera,
+		FilePenLine,
+		Folder,
+		MessageSquare,
+		Paperclip,
+		PencilRuler
+	} from '@lucide/svelte';
 	import { ChatFormCurrentWorkingDirectory } from '#lib/components/app/chat/index.ts';
 	import { McpLogo } from '#lib/components/app/misc/index.ts';
 	import SettingsSheetTools, {
@@ -270,6 +277,20 @@
 				<span class="min-w-0 flex-1 truncate text-right text-body-sm text-muted-foreground">
 					{chatFormActions.workingDirectory ?? ATTACHMENT_MENU_TEXT.NONE}
 				</span>
+			</InsetListRow>
+		</InsetList>
+	{/if}
+
+	{#if chatFormActions.onFilePanelClick}
+		<InsetList>
+			<InsetListRow
+				icon={FilePenLine}
+				onclick={() => {
+					drawerOpen = false;
+					chatFormActions.onFilePanelClick?.();
+				}}
+			>
+				{ATTACHMENT_MENU_TEXT.OPEN_FILE}
 			</InsetListRow>
 		</InsetList>
 	{/if}

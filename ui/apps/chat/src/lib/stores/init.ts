@@ -1,5 +1,6 @@
 // direct imports, not via the barrel, to avoid circular deps
 import { conversationsStore } from './conversations/index.svelte';
+import { filePanelStore } from './file-panel.svelte';
 import { groupsStore } from './groups.svelte';
 import { permissionsStore } from './permissions.svelte';
 import { settingsStore } from './settings/index.svelte';
@@ -35,6 +36,7 @@ export function initStores(): Promise<void> {
 
 		settingsStore.initialize();
 		permissionsStore.initialize();
+		filePanelStore.initialize();
 		toolsStore.initialize();
 
 		// extensions start once the settings they read are in place, without holding

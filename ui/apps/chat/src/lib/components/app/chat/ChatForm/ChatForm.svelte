@@ -24,6 +24,7 @@
 		ChatFormSystemMessageAttachment,
 		ChatFormSystemMessageChip,
 		ChatFormToolsPopover,
+		DialogFilePicker,
 		ModelsSelector
 	} from '#lib/components/app/index.ts';
 	import {
@@ -72,6 +73,7 @@
 		contextStatsStore,
 		conversationsStore,
 		deviceStore,
+		filePanelStore,
 		modelsStore,
 		serverStore,
 		settingsStore,
@@ -192,6 +194,7 @@
 
 	// the tools panel the + menu's Tools row opens under the form
 	let isToolsPanelOpen = $state(false);
+	let isFilePanelPickerOpen = $state(false);
 
 	let cwd = $derived(
 		conversationsStore.activeConversation?.cwd ?? conversationsStore.preferences.pendingCwd
@@ -1157,6 +1160,7 @@
 						isVoiceRefining={voice.isRefining}
 						micWarning={micUnavailableReason ?? micError}
 						onAddMenuOpen={() => (isToolsPanelOpen = false)}
+						onFilePanelClick={() => (isFilePanelPickerOpen = true)}
 						onFileUpload={handleFileUpload}
 						onFilesSelect={handleFileSelect}
 						onMicClick={handleMicClick}
@@ -1292,6 +1296,11 @@
 		</div>
 	{/if}
 </form>
+
+<DialogFilePicker
+	bind:open={isFilePanelPickerOpen}
+	onSelect={(path) => void filePanelStore.openFile(path)}
+/>
 
 <style>
 	/* While a mention or the attachment it added is hovered (see handleMentionHover), the

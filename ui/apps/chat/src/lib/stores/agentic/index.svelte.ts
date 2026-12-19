@@ -29,9 +29,10 @@ import {
 	DEFAULT_AUDIO_EXTENSION,
 	DEFAULT_IMAGE_EXTENSION,
 	IMAGE_MIME_TO_EXTENSION,
-	MCP_ATTACHMENT_NAME_PREFIX
+	MCP_ATTACHMENT_NAME_PREFIX,
+	TOOL_ARG_PATH_KEYS
 } from '#lib/constants/index.ts';
-import { ToolPermissionDecision } from '#lib/enums/index.ts';
+import { BuiltInTool, ToolPermissionDecision } from '#lib/enums/index.ts';
 import {
 	AttachmentType,
 	HarnessEventType,
@@ -45,6 +46,7 @@ import { ChatService } from '#lib/services/index.ts';
 // direct imports between stores, not via the barrel, to avoid circular deps
 import { AgenticGates } from '#lib/stores/agentic/gates.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { filePanelStore } from '#lib/stores/file-panel.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
 import { toolsStore } from '#lib/stores/tools.svelte.ts';
@@ -64,12 +66,13 @@ import type {
 	AgenticFlowParams,
 	AgenticFlowResult,
 	AgenticSession,
+	EditFileEdit,
 	OpenAIToolDefinition,
 	SettingsConfigType,
 	ToolExecutionResult
 } from '#lib/types/index.ts';
 import { createAsyncQueue } from '#lib/utils/async-queue.ts';
-import { isAbortError, throwIfAborted, timingsTokens } from '#lib/utils/index.ts';
+import { isAbortError, sameFilePath, throwIfAborted, timingsTokens } from '#lib/utils/index.ts';
 import { toolResultMediaParts } from '#lib/utils/media-content-parts.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -104,6 +107,37 @@ function createDefaultSession(): AgenticSession {
 		toolCallStartedAt: {},
 		totalToolCalls: 0
 	};
+}
+
+/** The file path a tool call's args name, under any of its accepted keys. */
+function toolArgPath(args: Record<string, unknown>): string | undefined {
+	for (const key of TOOL_ARG_PATH_KEYS) {
+		const value = args[key];
+
+		if (typeof value === 'string' && value) return value;
+	}
+
+	return undefined;
+}
+
+/** Coerce an `edit_file` args `edits` array into typed edits. */
+function parseEditFileEdits(raw: unknown): EditFileEdit[] {
+	if (!Array.isArray(raw)) return [];
+
+	return raw.flatMap((entry): EditFileEdit[] => {
+		if (typeof entry !== 'object' || entry === null) return [];
+
+		const { new_text: newText, old_text: oldText } = entry as Record<string, unknown>;
+
+		if (typeof oldText !== 'string' && typeof newText !== 'string') return [];
+
+		return [
+			{
+				newText: typeof newText === 'string' ? newText : '',
+				oldText: typeof oldText === 'string' ? oldText : ''
+			}
+		];
+	});
 }
 
 function toAgenticMessages(messages: ApiChatMessageData[]): AgenticMessage[] {
@@ -410,28 +444,66 @@ class AgenticStore {
 		context: ToolContext;
 		conversationId: string;
 		effectiveModel: string;
+		/** edit_file chunks the user accepted in the file panel, if any. */
+		editsOverride?: EditFileEdit[];
 		toolCall: ToolCall;
 	}): Promise<ToolExecutionResult> {
-		const { callbacks, context, conversationId, effectiveModel, toolCall } = params;
+		const { callbacks, context, conversationId, editsOverride, effectiveModel, toolCall } = params;
 		const toolName = toolCall.function.name;
 		const source = toolsStore.getToolSource(toolName);
 		const provider = source ? toolsStore.providerFor(source) : undefined;
 
 		if (!provider) throw new Error(`Unknown tool: ${toolName}`);
 
+		// the panel reviewed the edit: send only the accepted chunks
+		let toolArguments = toolCall.function.arguments;
+
+		if (editsOverride) {
+			const args = this.parseToolArguments(toolArguments);
+
+			args.edits = editsOverride.map((edit) => ({
+				new_text: edit.newText,
+				old_text: edit.oldText
+			}));
+			toolArguments = JSON.stringify(args);
+		}
+
 		// live output needs a result message that can change while the tool runs
 		const showsLiveOutput = !!(
 			callbacks.createToolResultMessage && callbacks.updateToolResultMessage
 		);
-
-		return provider.execute(
-			{ arguments: toolCall.function.arguments, id: toolCall.id, name: toolName },
+		const result = await provider.execute(
+			{ arguments: toolArguments, id: toolCall.id, name: toolName },
 			{
 				conversationId,
 				model: effectiveModel,
 				signal: context.signal,
 				update: showsLiveOutput ? (content) => context.update(content) : undefined
 			}
+		);
+
+		// the panel's copy follows the server's when the open file changed
+		this.reloadOpenFileIfWritten(toolName, this.parseToolArguments(toolArguments));
+
+		return result;
+	}
+
+	/** True when the tool call edits the file the file panel has open. */
+	private editsOpenFile(toolCall: ToolCall): boolean {
+		const openPath = filePanelStore.openPath;
+
+		if (openPath === null) return false;
+
+		const path = toolArgPath(this.parseToolArguments(toolCall.function.arguments));
+
+		return (
+			path !== undefined &&
+			sameFilePath(
+				path,
+				openPath,
+				conversationsStore.activeConversation?.cwd,
+				toolsStore.serverHome
+			)
 		);
 	}
 
@@ -676,14 +748,37 @@ class AgenticStore {
 		const { callbacks, context, conversationId, effectiveModel, toolCall } = params;
 		const toolName = toolCall.function.name;
 		const serverLabel = toolsStore.getToolServerLabel(toolName);
-		// Ask for permission before executing the tool
-		const permission = await this.gates.requestPermission(
-			conversationId,
-			toolName,
-			serverLabel,
-			toolCall.id,
-			context.signal
-		);
+
+		// An edit_file for the file the panel has open is reviewed in the
+		// panel: its per-chunk accept/reject buttons stand in for the
+		// permission gate, and nothing is dispatched until the user decides.
+		let editsOverride: EditFileEdit[] | undefined;
+		let permission: ToolPermissionDecision;
+
+		if (toolName === BuiltInTool.SERVER_EDIT_FILE && this.editsOpenFile(toolCall)) {
+			const args = this.parseToolArguments(toolCall.function.arguments);
+			const accepted = await filePanelStore.requestEditReview({
+				edits: parseEditFileEdits(args.edits),
+				path: toolArgPath(args) ?? '',
+				signal: context.signal,
+				toolCallId: toolCall.id
+			});
+
+			// no accepted chunks - or an abort while waiting - takes the
+			// deny path below
+			permission =
+				accepted && accepted.length > 0 ? ToolPermissionDecision.ONCE : ToolPermissionDecision.DENY;
+			editsOverride = accepted && accepted.length > 0 ? accepted : undefined;
+		} else {
+			// Ask for permission before executing the tool
+			permission = await this.gates.requestPermission(
+				conversationId,
+				toolName,
+				serverLabel,
+				toolCall.id,
+				context.signal
+			);
+		}
 
 		// Yield to allow Svelte to flush the UI update (hide permission dialog)
 		await new Promise((r) => setTimeout(r, 0));
@@ -707,6 +802,7 @@ class AgenticStore {
 							callbacks,
 							context,
 							conversationId,
+							editsOverride,
 							effectiveModel,
 							toolCall
 						});
@@ -862,6 +958,40 @@ class AgenticStore {
 				return events;
 			}
 		};
+	}
+
+	/** A call's arguments as an object: the model writes them as a JSON string. */
+	private parseToolArguments(args: string): Record<string, unknown> {
+		const trimmed = args.trim();
+
+		if (trimmed === '') return {};
+
+		return JSON.parse(trimmed) as Record<string, unknown>;
+	}
+
+	/** Reload the panel's copy after a tool wrote the file it has open. */
+	private reloadOpenFileIfWritten(toolName: string, args: Record<string, unknown>): void {
+		const openPath = filePanelStore.openPath;
+
+		if (openPath === null) return;
+
+		if (toolName !== BuiltInTool.SERVER_EDIT_FILE && toolName !== BuiltInTool.SERVER_WRITE_FILE) {
+			return;
+		}
+
+		const path = toolArgPath(args);
+
+		if (
+			path !== undefined &&
+			sameFilePath(
+				path,
+				openPath,
+				conversationsStore.activeConversation?.cwd,
+				toolsStore.serverHome
+			)
+		) {
+			void filePanelStore.reloadAfterEdit();
+		}
 	}
 
 	/**

@@ -446,10 +446,19 @@ export { default as ChatMessageStatisticsBadge } from './ChatMessages/ChatMessag
 export { default as ChatMessageCwdChange } from './ChatMessages/ChatMessage/ChatMessageCwdChange.svelte';
 
 /**
+ * Synthetic file-modified message. Rendered in place of a user bubble when
+ * the message content parses as a file-change message (see
+ * parseFileChangeMessage); shows the modified file's display path with the
+ * same row treatment the cwd-change UI used.
+ */
+export { default as ChatMessageFileChange } from './ChatMessages/ChatMessage/ChatMessageFileChange.svelte';
+
+/**
  * Generic wrapper for UI-generated (synthetic) messages. Routes the
- * working-directory change to ChatMessageCwdChange and renders a muted
- * fallback for any other synthetic text, so no synthetic message ever
- * surfaces as a user bubble.
+ * working-directory change to ChatMessageCwdChange, the file-modification
+ * message to ChatMessageFileChange, and renders a muted fallback for any
+ * other synthetic text, so no synthetic message ever surfaces as a user
+ * bubble.
  */
 export { default as ChatMessageSynthetic } from './ChatMessages/ChatMessage/ChatMessageSynthetic.svelte';
 
@@ -624,3 +633,24 @@ export { default as ChatFormSystemMessageAttachment } from './ChatForm/ChatFormS
  * Shown whenever the conversation has one.
  */
 export { default as ChatFormSystemMessageChip } from './ChatForm/ChatFormSystemMessageChip.svelte';
+
+/**
+ * **FilePanel** - The split-panel file workspace, shown beside the chat when
+ * `filePanelStore.isOpen`
+ *
+ * Header with the open file's name, display path and save state, then the
+ * editor (CodeMirror 6) - or, while the model's `edit_file` awaits the user,
+ * the per-chunk accept/reject review UI. The panel's own entry is the
+ * "Open a file" menu item, which mounts DialogFilePicker in ChatForm.
+ */
+export { default as FilePanel } from './FilePanel/FilePanel.svelte';
+
+/**
+ * **FilePanelDivider** - The draggable divider between the chat column and
+ * the file panel
+ *
+ * Drag to resize (the chat column keeps its minimum width); arrow keys resize
+ * too. The width persists on release via `filePanelStore.commitPanelWidth()`.
+ * Rendered in `(chat)/+layout.svelte` beside the panel on desktop only.
+ */
+export { default as FilePanelDivider } from './FilePanel/FilePanelDivider.svelte';

@@ -371,14 +371,15 @@ export const compactionGeneratingMessage = createMessage({
 /* Synthetic and MCP prompt */
 
 export const cwdChangeMessage = createMessage({
-	content: 'Set working directory to [file:///home/user/projects/llama.cpp](~/projects/llama.cpp)',
+	content:
+		'<system>Set working directory to [file:///home/user/projects/llama.cpp](~/projects/llama.cpp)</system>',
 	id: 'cwd-change',
 	isSynthetic: true,
 	role: MessageRole.USER
 });
 
 export const cwdClearedMessage = createMessage({
-	content: 'Working directory cleared',
+	content: '<system>Working directory cleared</system>',
 	id: 'cwd-cleared',
 	isSynthetic: true,
 	role: MessageRole.USER

@@ -12,6 +12,16 @@ import { UrlProtocol } from '#lib/enums/index.ts';
 export const CWD_CHANGED_PREFIX = 'Set working directory to ';
 export const CWD_CLEARED_TEXT = 'Working directory cleared';
 
+/** Wrapper around a synthetic message: tells the model the note comes from the app, not from the user. */
+export const SYSTEM_NOTE_PREFIX = '<system>';
+export const SYSTEM_NOTE_SUFFIX = '</system>';
+
+/** Prefix of a synthetic message recording that the user modified a file in the file panel. */
+export const FILE_CHANGED_PREFIX = 'The user modified ';
+
+/** Prefix of the per-request note naming the file the user has open in the file panel. */
+export const FILE_OPEN_PREFIX = 'The user has ';
+
 /** Trailing separator that marks a path as a directory. */
 export const DIRECTORY_PATH_SUFFIX = '/';
 

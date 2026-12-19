@@ -67,8 +67,10 @@
 		showModelControls?: boolean;
 		/** The chat's working directory, which the + menu names. */
 		workingDirectory?: string | null;
-		onFileUpload?: () => void;
+		/** Opens the file picker that puts a file in the file panel. */
+		onFilePanelClick?: () => void;
 		onFilesSelect?: (files: File[]) => void;
+		onFileUpload?: () => void;
 		onMicClick?: () => void;
 		onStop?: () => void;
 		/** Leaves system message mode: the button sits at the very left of the row. */
@@ -92,6 +94,7 @@
 		isVoiceRefining = false,
 		micWarning = null,
 		onAddMenuOpen,
+		onFilePanelClick,
 		onFilesSelect,
 		onFileUpload,
 		onMicClick,
@@ -165,6 +168,9 @@
 		},
 		get onAddMenuOpen() {
 			return onAddMenuOpen;
+		},
+		get onFilePanelClick() {
+			return onFilePanelClick;
 		},
 		get onFilesSelect() {
 			return onFilesSelect;

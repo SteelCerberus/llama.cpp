@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { ChatScreen, ChatTabs } from '#lib/components/app/index.ts';
+	import { ChatScreen, ChatTabs, FilePanel, FilePanelDivider } from '#lib/components/app/index.ts';
 	import { NEW_CHAT_TAB_ID, URL_PARAMS } from '#lib/constants/index.ts';
-	import { deviceStore, settingsStore, tabsStore, uiStore } from '#lib/stores/index.ts';
+	import { deviceStore, filePanelStore, settingsStore, tabsStore, uiStore } from '#lib/stores/index.ts';
 	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
 
@@ -44,7 +44,35 @@
 		<ChatTabs />
 	{/if}
 
-	<ChatScreen {showCenteredEmpty} />
+	{#if filePanelStore.isOpen}
+		<!-- The row grows with the chat column: the chat scrolls the page
+		     while it overflows. The panel column and the divider pin
+		     themselves beside it (sticky, viewport height) so they never
+		     scroll away with the chat -->
+		<div class="flex">
+			<div class="min-w-0 flex-1">
+				<ChatScreen {showCenteredEmpty} />
+			</div>
+
+			{#if deviceStore.isMobile}
+				<!-- Full-screen overlay: the split does not fit a phone width -->
+				<div class="fixed inset-0 z-40 bg-background">
+					<FilePanel />
+				</div>
+			{:else}
+				<FilePanelDivider />
+
+				<div
+					style:width="{filePanelStore.panelWidth}px"
+					class="self-start sticky top-[var(--chat-tabs-offset,0px)] h-[calc(100dvh-var(--chat-tabs-offset,0px))]"
+				>
+					<FilePanel />
+				</div>
+			{/if}
+		</div>
+	{:else}
+		<ChatScreen {showCenteredEmpty} />
+	{/if}
 </div>
 
 {@render children?.()}

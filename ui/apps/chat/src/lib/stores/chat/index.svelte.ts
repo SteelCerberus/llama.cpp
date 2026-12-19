@@ -12,7 +12,6 @@
 import { type ContextOverflowError, isContextOverflowError } from '@ggml-org/llama-harness';
 import {
 	COMPACTION,
-	CWD_CLEARED_TEXT,
 	MS_PER_SECOND,
 	REASONING_EFFORT_TOKENS,
 	SETTINGS_KEYS,
@@ -38,6 +37,7 @@ import { type ChatFlowsHost, ChatMessageFlows } from '#lib/stores/chat/flows.sve
 import { chatProcessingStore } from '#lib/stores/chat/processing.svelte.ts';
 import { type ChatStreamHost, ChatStreamManager } from '#lib/stores/chat/streams.svelte.ts';
 import { conversationsStore } from '#lib/stores/conversations/index.svelte.ts';
+import { filePanelStore } from '#lib/stores/file-panel.svelte.ts';
 import { serverStore } from '#lib/stores/llama-server.svelte.ts';
 import { modelsStore } from '#lib/stores/models/index.svelte.ts';
 import { settingsStore } from '#lib/stores/settings/index.svelte.ts';
@@ -61,13 +61,18 @@ import {
 	estimateTokens,
 	filterByLeafNodeId,
 	findMessageById,
+	formatCwdClearedMessage,
 	formatCwdMessage,
+	formatFileChangeMessage,
+	formatFilePanelOpenMessage,
 	generateConversationTitle,
 	getConversationModel,
 	isAbortError,
 	keptSteps,
 	normalizeModelName,
 	overflowKeptSteps,
+	parseFileChangeMessage,
+	parseFileOpenMessage,
 	shouldAutoCompact,
 	sliceAtLastCompaction,
 	timingsTokens,
@@ -609,7 +614,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	async recordCwdChange(cwd: string | null): Promise<void> {
 		const content = cwd
 			? formatCwdMessage(cwd, await toolsStore.resolveServerHome())
-			: CWD_CLEARED_TEXT;
+			: formatCwdClearedMessage();
 		// Reuse the trailing cwd row when it is already the last message, so
 		// repeated picks update it in place instead of stacking another row.
 		const last = conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1];
@@ -619,6 +624,70 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 			conversationsStore.updateMessageAtIndex(conversationsStore.activeMessages.length - 1, {
 				content,
 				isSynthetic: true
+			});
+
+			return;
+		}
+
+		await this.addMessage(MessageRole.USER, content, MessageType.TEXT, '-1', undefined, true);
+	}
+
+	/**
+	 * Record a file the user modified in the file panel as a synthetic user
+	 * message, so the model sees it on its next turn. Like the cwd row, a
+	 * repeated modification updates the trailing row in place instead of
+	 * stacking another one.
+	 */
+	async recordFileChange(path: string): Promise<void> {
+		// A new chat has no conversation to record into; the write itself
+		// still succeeded, and the per-request open note tells the model.
+		if (!conversationsStore.activeConversation) return;
+
+		const content = formatFileChangeMessage(path, await toolsStore.resolveServerHome());
+		// Reuse the trailing file-change row when it is already the last
+		// message, for the same file.
+		const last = conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1];
+
+		if (
+			last &&
+			last.role === MessageRole.USER &&
+			last.isSynthetic === true &&
+			parseFileChangeMessage(last.content)?.path === path
+		) {
+			await DatabaseService.updateMessage(last.id, { content });
+			conversationsStore.updateMessageAtIndex(conversationsStore.activeMessages.length - 1, {
+				content
+			});
+
+			return;
+		}
+
+		await this.addMessage(MessageRole.USER, content, MessageType.TEXT, '-1', undefined, true);
+	}
+
+	/**
+	 * Record a file the user opened in the file panel as a synthetic user
+	 * message, so the chat shows it and the model sees it on its next turn.
+	 * Like the file-change row, a repeated open of the same file updates the
+	 * trailing row in place instead of stacking another one.
+	 */
+	async recordFileOpen(path: string): Promise<void> {
+		if (!conversationsStore.activeConversation) return;
+
+		const content = formatFilePanelOpenMessage(path, await toolsStore.resolveServerHome());
+		// Reuse the trailing open row when it is already the last message,
+		// for the same file.
+		const last = conversationsStore.activeMessages[conversationsStore.activeMessages.length - 1];
+
+		if (
+			last &&
+			last.role === MessageRole.USER &&
+			last.isSynthetic === true &&
+			parseFileOpenMessage(last.content)?.path === path
+		) {
+			await DatabaseService.updateMessage(last.id, { content });
+			conversationsStore.updateMessageAtIndex(conversationsStore.activeMessages.length - 1, {
+				content
 			});
 
 			return;
@@ -1028,6 +1097,23 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		// pre-encode that reuses this list from the closure.
 		allMessages = sliceAtLastCompaction(allMessages);
 
+		// While the file panel is open every request also carries which file the
+		// user is looking at, as a trailing user note: the model sees the current
+		// state right away, and edits the user makes there are already on disk.
+		const openPath = filePanelStore.openPath;
+
+		let outgoingMessages: ApiChatMessageData[] = allMessages;
+
+		if (openPath) {
+			outgoingMessages = [
+				...outgoingMessages,
+				{
+					content: formatFilePanelOpenMessage(openPath, await toolsStore.resolveServerHome()),
+					role: MessageRole.USER
+				}
+			];
+		}
+
 		// Mutable state for the current message being streamed
 		let currentMessageId = assistantMessage.id;
 		let streamedContent = '';
@@ -1339,7 +1425,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				callbacks: streamCallbacks,
 				conversationId: convId,
 				flowRootMessageId: assistantMessage.id,
-				messages: allMessages,
+				messages: outgoingMessages,
 				options: {
 					...this.getApiOptions(),
 					...(effectiveModel ? { model: effectiveModel } : {})
@@ -1378,7 +1464,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		}
 
 		await ChatService.sendMessage(
-			allMessages,
+			outgoingMessages,
 			{
 				...this.getApiOptions(),
 				...(effectiveModel ? { model: effectiveModel } : {}),

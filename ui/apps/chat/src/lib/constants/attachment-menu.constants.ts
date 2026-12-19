@@ -81,6 +81,7 @@ export const ATTACHMENT_MENU_TEXT = {
 	MANAGE_TOOLS: 'Manage tools',
 	NO_TOOLS: 'No tools available',
 	NONE: 'None',
+	OPEN_FILE: 'Open a file',
 	SYSTEM_MESSAGE: 'System Message',
 	TOOLS: 'Tools',
 	TOOLS_FAILED: 'Failed to load tools',

@@ -21,6 +21,7 @@ import type { AgenticSection, WriteFileMeta } from '#lib/types/index.ts';
 import {
 	abbreviateHome,
 	abbreviateWorkingDir,
+	formatCwdClearedMessage,
 	formatCwdMessage,
 	lastPathSegment,
 	parseCwdMessage
@@ -107,13 +108,13 @@ describe('abbreviateWorkingDir', () => {
 describe('formatCwdMessage / parseCwdMessage', () => {
 	it('formats a cwd change matching the UI text, with a file link', () => {
 		expect(formatCwdMessage('/Users/al/Documents', '/Users/al')).toBe(
-			'Set working directory to [file:///Users/al/Documents](~/Documents).'
+			'<system>Set working directory to [file:///Users/al/Documents](~/Documents).</system>'
 		);
 	});
 
 	it('falls back to the basename display when home is unknown', () => {
 		expect(formatCwdMessage('/opt/project', null)).toBe(
-			'Set working directory to [file:///opt/project](project).'
+			'<system>Set working directory to [file:///opt/project](project).</system>'
 		);
 	});
 
@@ -133,6 +134,7 @@ describe('formatCwdMessage / parseCwdMessage', () => {
 	});
 
 	it('parses the cleared marker', () => {
+		expect(parseCwdMessage(formatCwdClearedMessage())).toEqual({ display: '', path: null });
 		expect(parseCwdMessage('Working directory cleared')).toEqual({ display: '', path: null });
 	});
 

@@ -228,12 +228,24 @@ export {
 	abbreviateWorkingDir,
 	abbreviateHome,
 	lastPathSegment,
+	formatCwdClearedMessage,
 	formatCwdMessage,
 	parseCwdMessage,
 	CWD_CHANGED_PREFIX,
 	CWD_CLEARED_TEXT,
 	type CwdMessageInfo
 } from './path-display';
+
+// File-panel helpers (synthetic file-change messages, path matching)
+export {
+	formatFileChangeMessage,
+	formatFilePanelOpenMessage,
+	parseFileChangeMessage,
+	parseFileOpenMessage,
+	type FileChangeMessageInfo,
+	type FileOpenMessageInfo
+} from './path-display';
+export { sameFilePath } from './file-panel';
 
 // Working-directory picker search helpers
 export {
@@ -314,7 +326,15 @@ export {
 } from './agentic';
 
 // Line-level unified diff for tool result rendering (`edit_file` block)
-export { computeLineDiff, prefixFor, renderUnifiedDiff, type DiffLine } from './compute-line-diff';
+export {
+	buildFileDiff,
+	computeLineDiff,
+	prefixFor,
+	renderUnifiedDiff,
+	type DiffLine,
+	type FileDiff,
+	type FileDiffSegment
+} from './compute-line-diff';
 
 // Partial-incremental JSON parser for streaming tool arguments
 

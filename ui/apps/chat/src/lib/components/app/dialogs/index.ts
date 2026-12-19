@@ -200,6 +200,15 @@ export { default as DialogGroup } from './DialogGroup.svelte';
 export { default as DialogGroupPicker } from './DialogGroupPicker.svelte';
 
 /**
+ * **DialogFilePicker** - Pick a file to open in the file panel
+ *
+ * Search the server's files (`file_glob_search`, scoped to the conversation's
+ * cwd) and open the picked one beside the chat. Mounted once, in ChatForm;
+ * opened by the "Open a file" menu item.
+ */
+export { default as DialogFilePicker } from './DialogFilePicker.svelte';
+
+/**
  *
  * CONTENT PREVIEW DIALOGS
  *
